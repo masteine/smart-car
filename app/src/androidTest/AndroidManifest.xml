@@ -1,0 +1,11 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Exported only in the instrumentation APK, serves exclusively synthetic fixtures. -->
+        <provider android:name="ua.playauto.ReceiptFixtureProvider"
+            android:authorities="ua.playauto.debug.test.m3-fixtures"
+            android:exported="true" android:grantUriPermissions="true"/>
+        <provider android:name="ua.playauto.RestrictedReceiptFixtureProvider"
+            android:authorities="ua.playauto.debug.test.m3-restricted"
+            android:exported="false" android:grantUriPermissions="false"/>
+    </application>
+</manifest>

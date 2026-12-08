@@ -1,0 +1,6 @@
+Station: North Road
+20-11-2026 12:00
+Diesel
+Volume: 10.0 liters
+Price per liter: 1.85 EUR
+Amount paid: 18.50 EUR
