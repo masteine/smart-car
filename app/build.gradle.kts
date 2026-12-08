@@ -11,8 +11,8 @@ android {
         applicationId = "ua.playauto"
         minSdk = 29
         targetSdk = 36
-        versionCode = 13
-        versionName = "0.9.1"
+        versionCode = 14
+        versionName = "0.9.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "DEMO", "false")
         resValue("string", "app_name", "PlayAuto")

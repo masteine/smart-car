@@ -157,8 +157,8 @@ internal suspend fun collectSession(
                         flush()
                     }
                     // Some adapters expose a stray power-on prompt on first connection.
-                    val raw = input.readPrompt(wire)
-                    if (command == Command.RESET && raw.isBlank()) input.readPrompt(wire) else raw
+                    val raw = input.readPrompt(wire, command)
+                    if (command == Command.RESET && raw.isBlank()) input.readPrompt(wire, command) else raw
                 }
                 trace("RX ${command.wire} ${replyTrace()} elapsed=${now() - sent}ms")
                 reply
@@ -334,7 +334,7 @@ internal fun responseShape(raw: String, command: Command): String =
             }
         }
 
-internal fun InputStream.readPrompt(wire: ElmWireTrace? = null): String {
+internal fun InputStream.readPrompt(wire: ElmWireTrace? = null, command: Command? = null): String {
     val frame = StringBuilder()
     repeat(4096) {
         val byte = read()
@@ -345,7 +345,14 @@ internal fun InputStream.readPrompt(wire: ElmWireTrace? = null): String {
             0 -> frame.append('\n') // Some serial bridges pad notifications with NUL.
             9 -> frame.append(' ')
             10, 13, in 32..126 -> frame.append(byte.toChar())
-            else -> throw ObdFailure("malformed", "байт 0x${byte.toString(16).uppercase()}")
+            else -> {
+                // Some ELM327 adapters send 0xFC before the reset banner, optionally after the echo.
+                if (byte == 0xFC && command == Command.RESET &&
+                    (frame.isBlank() || (frame.last() in "\r\n" &&
+                        frame.trim().toString().equals(Command.RESET.wire, ignoreCase = true)))
+                ) return@repeat
+                throw ObdFailure("malformed", "байт 0x${byte.toString(16).uppercase()}")
+            }
         }
     }
     throw ObdFailure("malformed", "відповідь перевищила 4096 байтів")

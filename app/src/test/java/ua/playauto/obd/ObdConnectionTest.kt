@@ -225,10 +225,35 @@ class ObdConnectionTest {
         }
     }
 
+    @Test fun resetPreambleByteWithOrWithoutEchoReachesFirstSample() = runBlocking {
+        for (prefix in listOf("ATZ\r", "")) {
+            val resetReply = "$prefix\u00FC\r\rELM327 v1.5\r\r>"
+            val socket = Socket(replies = mapOf(
+                "ATZ" to resetReply, "0100" to "7E8 06 41 00 00 08 00 00\r>"
+            ))
+            val trace = mutableListOf<String>()
+            val first = CompletableDeferred<Pair<Pid, Double>>()
+            val job = launch {
+                collectSession({ socket }, EcuSelection(), {},
+                    { pid, value -> first.complete(pid to value) }, { _, code -> error(code) },
+                    trace = { trace.add(it) })
+            }
+            try {
+                assertEquals(Pid.SPEED to 50.0, withTimeout(5_000) { first.await() })
+                assertTrue(trace.any { it.startsWith("RX ATZ bytes=") &&
+                    it.contains("\\xFC\\r\\rELM327 v1.5\\r\\r>") })
+            } finally {
+                job.cancelAndJoin()
+            }
+        }
+    }
+
     @Test fun malformedResponseIdentifiesCommandAndShapeWithoutRawText() = runBlocking {
         for ((command, reply, expected) in listOf(
             Triple("0100", "7E8 0Z AA BB\r>", "0100 · hex3 текст(2) hex2 hex2"),
-            Triple("ATZ", "\u0001>", "ATZ · байт 0x1")
+            Triple("0100", "\u00FC7E8 06 41 00 00 08 00 00\r>", "0100 · байт 0xFC"),
+            Triple("ATZ", "\u0001>", "ATZ · байт 0x1"),
+            Triple("ATZ", "ELM\u00FC327 v1.5\r>", "ATZ · байт 0xFC")
         )) {
             val details = mutableListOf<String>()
             val socket = Socket(replies = mapOf(command to reply))
