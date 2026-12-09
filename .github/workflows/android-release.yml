@@ -4,9 +4,15 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Тег версії, який уже є в репозиторії
+        type: string
+        required: true
 
 concurrency:
-  group: android-release-${{ github.ref }}
+  group: android-release-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 permissions:
@@ -14,26 +20,32 @@ permissions:
 
 jobs:
   release:
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
     defaults:
       run:
         shell: bash
     steps:
-      - name: Отримати код за тегом
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Підготувати опис релізу
+      - name: Перевірити формат тегу
         run: |
-          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo 'Тег релізу має бути у форматі vX.Y.Z.' >&2
             exit 1
           fi
 
+      - name: Отримати код за тегом
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          persist-credentials: false
+
+      - name: Підготувати опис релізу
+        run: |
           notes="$RUNNER_TEMP/release-notes.md"
-          awk -v heading="## $GITHUB_REF_NAME" '
+          awk -v heading="## $RELEASE_TAG" '
             { sub(/\r$/, "") }
             /^## / {
               if (in_section) exit
@@ -44,7 +56,7 @@ jobs:
           ' CHANGELOG.md > "$notes"
 
           if ! grep -q '[^[:space:]]' "$notes"; then
-            echo "Заповніть розділ «## $GITHUB_REF_NAME» у CHANGELOG.md." >&2
+            echo "Заповніть розділ «## $RELEASE_TAG» у CHANGELOG.md." >&2
             exit 1
           fi
 
@@ -55,9 +67,7 @@ jobs:
           java-version: '17'
 
       - name: Зібрати релізний APK і запустити модульні тести
-        run: |
-          sdkmanager --install 'platforms;android-36' 'build-tools;35.0.0'
-          ./gradlew --no-daemon :app:assembleRelease :app:testDebugUnitTest
+        run: ./gradlew --no-daemon :app:assembleRelease :app:testDebugUnitTest
 
       - name: Перевірити версію та підписати APK
         env:
@@ -74,8 +84,8 @@ jobs:
           apk=app/build/outputs/apk/release/app-release-unsigned.apk
           tools="$ANDROID_HOME/build-tools/35.0.0"
           version_name=$("$tools/aapt" dump badging "$apk" | sed -n "s/^package: .* versionName='\([^']*\)'.*/\1/p")
-          if [[ "$version_name" != "${GITHUB_REF_NAME#v}" ]]; then
-            echo "Версія APK ($version_name) має відповідати тегу $GITHUB_REF_NAME." >&2
+          if [[ "$version_name" != "${RELEASE_TAG#v}" ]]; then
+            echo "Версія APK ($version_name) має відповідати тегу $RELEASE_TAG." >&2
             exit 1
           fi
 
@@ -84,7 +94,7 @@ jobs:
           printf '%s' "$ANDROID_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$keystore"
           unset ANDROID_RELEASE_KEYSTORE_BASE64
 
-          signed_apk="$RUNNER_TEMP/playauto-$GITHUB_REF_NAME.apk"
+          signed_apk="$RUNNER_TEMP/playauto-$RELEASE_TAG.apk"
           "$tools/apksigner" sign --ks "$keystore" --ks-key-alias "$ANDROID_RELEASE_KEY_ALIAS" \
             --ks-pass env:ANDROID_RELEASE_STORE_PASSWORD --key-pass env:ANDROID_RELEASE_KEY_PASSWORD \
             --out "$signed_apk" "$apk"
@@ -94,7 +104,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="$GITHUB_REF_NAME"
+          tag="$RELEASE_TAG"
           asset="playauto-$tag.apk"
           apk="$RUNNER_TEMP/$asset"
           release=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \

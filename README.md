@@ -49,7 +49,7 @@ adb install -r app/build/outputs/apk/demo/app-demo.apk
 
 4. Перевірте APK та опис у чернетці в [GitHub Releases](https://github.com/masteine/smart-car/releases) і натисніть **Publish release**. Сайт показує опубліковані версії та пропонує завантажити останній стабільний APK.
 
-[Релізний workflow](.github/workflows/android-release.yml) збирає й перевіряє APK і використовує секрети Actions `ANDROID_RELEASE_KEYSTORE_BASE64`, `ANDROID_RELEASE_STORE_PASSWORD`, `ANDROID_RELEASE_KEY_ALIAS` і `ANDROID_RELEASE_KEY_PASSWORD` для підпису. Для наступних версій використовуйте той самий ключ підпису.
+[Релізний workflow](.github/workflows/android-release.yml) збирає й перевіряє APK і використовує секрети Actions `ANDROID_RELEASE_KEYSTORE_BASE64`, `ANDROID_RELEASE_STORE_PASSWORD`, `ANDROID_RELEASE_KEY_ALIAS` і `ANDROID_RELEASE_KEY_PASSWORD` для підпису. Для наступних версій використовуйте той самий ключ підпису. Щоб повторити збірку для наявного тегу з поточними налаштуваннями, запустіть «Реліз Android» вручну з `main` і вкажіть тег.
 
 ## Перевірки
 
