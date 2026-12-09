@@ -9,6 +9,10 @@ PlayAuto записує поїздки й допомагає вести журн
 
 [Скриншот деморежиму](docs/demo.png) · [Специфікація](PLAYAUTO_PROJECT.md) · [План розвитку](docs/playauto-management-sprints.md) · [Польові перевірки](docs/field-tests.md)
 
+## Встановлення
+
+Завантажте APK для Android 10 або новішої версії зі [сторінки PlayAuto](https://masteine.github.io/smart-car/). Відкрийте файл на телефоні й за потреби дозвольте встановлення з цього джерела. Попередні версії з описами змін доступні в [GitHub Releases](https://github.com/masteine/smart-car/releases).
+
 ## Збірка та запуск
 
 Потрібні **JDK 17**, **Android SDK Platform 36**, **Build Tools 35.0.0** та **Platform Tools**. В Android Studio відкрийте корінь проєкту. Для збірки з термінала вкажіть шлях до SDK через `ANDROID_HOME` або `sdk.dir` у локальному `local.properties`. Gradle Wrapper завантажить Gradle 8.13 і залежності.
@@ -31,6 +35,21 @@ adb install -r app/build/outputs/apk/demo/app-demo.apk
 ```
 
 Для власного релізу виконайте `./gradlew :app:assembleRelease` і підпишіть APK власним ключем. Android приймає оновлення зі збереженням історії, коли збігаються ідентифікатор пакета та ключ підпису.
+
+## Випуск версії
+
+1. Оновіть `versionName` і збільште `versionCode` у [`app/build.gradle.kts`](app/build.gradle.kts).
+2. Додайте розділ `## vX.Y.Z` з описом змін до [CHANGELOG.md](CHANGELOG.md). Номер має збігатися з `versionName`.
+3. Надішліть коміт на `main`, потім створіть і надішліть тег версії, наприклад `v0.9.3`.
+
+   ```sh
+   git tag -a v0.9.3 -m "PlayAuto v0.9.3"
+   git push origin v0.9.3
+   ```
+
+4. Перевірте APK та опис у чернетці в [GitHub Releases](https://github.com/masteine/smart-car/releases) і натисніть **Publish release**. Сайт показує опубліковані версії та пропонує завантажити останній стабільний APK.
+
+[Релізний workflow](.github/workflows/android-release.yml) збирає й перевіряє APK і використовує секрети Actions `ANDROID_RELEASE_KEYSTORE_BASE64`, `ANDROID_RELEASE_STORE_PASSWORD`, `ANDROID_RELEASE_KEY_ALIAS` і `ANDROID_RELEASE_KEY_PASSWORD` для підпису. Для наступних версій використовуйте той самий ключ підпису.
 
 ## Перевірки
 

@@ -1,0 +1,112 @@
+name: Реліз Android
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Отримати код за тегом
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Підготувати опис релізу
+        run: |
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo 'Тег релізу має бути у форматі vX.Y.Z.' >&2
+            exit 1
+          fi
+
+          notes="$RUNNER_TEMP/release-notes.md"
+          awk -v heading="## $GITHUB_REF_NAME" '
+            { sub(/\r$/, "") }
+            /^## / {
+              if (in_section) exit
+              in_section = ($0 == heading)
+              next
+            }
+            in_section { print }
+          ' CHANGELOG.md > "$notes"
+
+          if ! grep -q '[^[:space:]]' "$notes"; then
+            echo "Заповніть розділ «## $GITHUB_REF_NAME» у CHANGELOG.md." >&2
+            exit 1
+          fi
+
+      - name: Налаштувати JDK 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Зібрати релізний APK і запустити модульні тести
+        run: |
+          sdkmanager --install 'platforms;android-36' 'build-tools;35.0.0'
+          ./gradlew --no-daemon :app:assembleRelease :app:testDebugUnitTest
+
+      - name: Перевірити версію та підписати APK
+        env:
+          ANDROID_RELEASE_KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+          ANDROID_RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_STORE_PASSWORD }}
+          ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+          ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
+        run: |
+          : "${ANDROID_RELEASE_KEYSTORE_BASE64:?Додайте ANDROID_RELEASE_KEYSTORE_BASE64 в Actions Secrets}"
+          : "${ANDROID_RELEASE_STORE_PASSWORD:?Додайте ANDROID_RELEASE_STORE_PASSWORD в Actions Secrets}"
+          : "${ANDROID_RELEASE_KEY_ALIAS:?Додайте ANDROID_RELEASE_KEY_ALIAS в Actions Secrets}"
+          : "${ANDROID_RELEASE_KEY_PASSWORD:?Додайте ANDROID_RELEASE_KEY_PASSWORD в Actions Secrets}"
+
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          version_name=$("$tools/aapt" dump badging "$apk" | sed -n "s/^package: .* versionName='\([^']*\)'.*/\1/p")
+          if [[ "$version_name" != "${GITHUB_REF_NAME#v}" ]]; then
+            echo "Версія APK ($version_name) має відповідати тегу $GITHUB_REF_NAME." >&2
+            exit 1
+          fi
+
+          keystore=$(mktemp "$RUNNER_TEMP/playauto-signing.XXXXXX")
+          trap 'rm -f -- "$keystore"' EXIT
+          printf '%s' "$ANDROID_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          unset ANDROID_RELEASE_KEYSTORE_BASE64
+
+          signed_apk="$RUNNER_TEMP/playauto-$GITHUB_REF_NAME.apk"
+          "$tools/apksigner" sign --ks "$keystore" --ks-key-alias "$ANDROID_RELEASE_KEY_ALIAS" \
+            --ks-pass env:ANDROID_RELEASE_STORE_PASSWORD --key-pass env:ANDROID_RELEASE_KEY_PASSWORD \
+            --out "$signed_apk" "$apk"
+          "$tools/apksigner" verify --verbose "$signed_apk"
+
+      - name: Зберегти чернетку релізу
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          asset="playauto-$tag.apk"
+          apk="$RUNNER_TEMP/$asset"
+          release=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq ".[] | select(.tag_name == \"$tag\")")
+
+          if [[ -z "$release" ]]; then
+            gh release create "$tag" "$apk" --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
+              --title "PlayAuto $tag" --notes-file "$RUNNER_TEMP/release-notes.md"
+          elif [[ "$(jq -r '.draft' <<< "$release")" != true ]]; then
+            echo "Реліз $tag вже опубліковано."
+          elif jq -e --arg asset "$asset" 'any(.assets[]; .name == $asset and .state == "uploaded")' <<< "$release" > /dev/null; then
+            echo "Чернетка $tag вже містить APK."
+          else
+            gh release upload "$tag" "$apk" --repo "$GITHUB_REPOSITORY" --clobber
+          fi

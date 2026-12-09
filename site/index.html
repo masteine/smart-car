@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d161e">
+  <meta name="description" content="Завантажте PlayAuto для Android і перегляньте історію оновлень українською.">
+  <title>PlayAuto — завантаження та оновлення</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./releases.js" defer></script>
+</head>
+<body id="top">
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="wordmark" href="#top">PlayAuto</a>
+      <nav aria-label="Навігація сторінкою">
+        <a href="#releases">Оновлення</a>
+        <a href="#install">Встановлення</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="wrap hero-inner">
+        <div class="hero-copy">
+          <h1 id="hero-title">Play<span>Auto</span></h1>
+          <p class="intro">Журнал поїздок і витрат на авто</p>
+          <p class="description">Записуйте поїздки через Bluetooth-адаптер ELM327, ведіть облік заправок і плануйте технічне обслуговування.</p>
+          <a class="download" id="download-apk" href="https://github.com/masteine/smart-car/releases">
+            <span aria-hidden="true">↓</span> <span id="download-label">Відкрити релізи</span>
+          </a>
+          <p class="download-info" id="download-info" role="status">Android 10 і новіші</p>
+        </div>
+        <figure class="app-preview">
+          <img src="./demo.png" width="350" height="740" alt="Екран стану PlayAuto зі швидкістю, обертами й температурою двигуна">
+          <figcaption>Екран деморежиму</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <div class="wrap content">
+      <section id="releases" aria-labelledby="release-title">
+        <h2 id="release-title">Історія змін</h2>
+        <p class="status" id="release-status" role="status"></p>
+        <button class="retry" id="retry" type="button" hidden>Спробувати ще раз</button>
+        <noscript>
+          <p>APK та описи змін доступні на сторінці <a href="https://github.com/masteine/smart-car/releases">GitHub Releases</a>.</p>
+        </noscript>
+        <div id="release-list"></div>
+      </section>
+
+      <section id="install" class="install" aria-labelledby="install-title">
+        <h2 id="install-title">Як встановити</h2>
+        <p>Потрібен телефон з Android 10 або новішим.</p>
+        <ol>
+          <li>Завантажте APK та відкрийте його на телефоні.</li>
+          <li>Якщо Android попросить, дозвольте встановлення з цього джерела.</li>
+          <li>Підтвердьте встановлення та відкрийте PlayAuto.</li>
+        </ol>
+      </section>
+    </div>
+  </main>
+
+  <footer class="wrap footer">
+    <a href="https://github.com/masteine/smart-car">Репозиторій GitHub <span aria-hidden="true">↗</span></a>
+    <a href="https://github.com/masteine/smart-car/releases">GitHub Releases <span aria-hidden="true">↗</span></a>
+  </footer>
+</body>
+</html>
